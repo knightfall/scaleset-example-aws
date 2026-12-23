@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/knightfall/scaleset-example-aws/dryrun"
@@ -73,6 +74,7 @@ func reconcileOnce(args []string, stdout, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	path := flags.String("config", "", "runtime JSON file to read")
 	digest := flags.String("sha256", "", "expected SHA-256 of the runtime JSON")
+	demandDir := flags.String("demand-dir", ".", "directory containing local demand files")
 	forceDryRun := flags.Bool("dry-run", false, "plan only, including for an active configuration")
 	once := flags.Bool("once", true, "emit one advisory report")
 	if err := flags.Parse(args); err != nil {
@@ -97,7 +99,7 @@ func reconcileOnce(args []string, stdout, stderr io.Writer) error {
 		if input.Path == "" {
 			return errors.New("offline dry-run requires a local snapshot or replay path")
 		}
-		observations, err := os.ReadFile(input.Path)
+		observations, err := readDemand(*demandDir, input.Path)
 		if err != nil {
 			return fmt.Errorf("read demand source: %w", err)
 		}
@@ -121,4 +123,23 @@ func loadRuntimeArtifact(path, expectedSHA256 string) (runtimeconfig.Artifact, [
 	}
 	artifact, err := decoder.Decode(data, expectedSHA256)
 	return artifact, data, err
+}
+
+// readDemand confines configuration-selected paths to the operator's directory.
+// Root also prevents escape via symlinks while opening the file.
+func readDemand(dir, path string) ([]byte, error) {
+	base, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	name, err := filepath.Rel(base, path)
+	if err != nil || !filepath.IsLocal(name) {
+		return nil, errors.New("demand file must be inside --demand-dir")
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, err
+	}
+	data, readErr := root.ReadFile(name)
+	return data, errors.Join(readErr, root.Close())
 }

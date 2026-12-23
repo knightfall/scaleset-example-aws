@@ -93,6 +93,7 @@ CDK creates a deterministic, normalized runtime JSON artifact from the validated
 The CDK entry points live in `cdk/bin/`, the configuration compiler in `cdk/lib/config/`, and the environment YAML and versioned schemas in `cdk/config/`. TypeScript tests live in `cdk/test/`. From the repository root, compile a YAML file to a new local JSON file and print the SHA-256 of its exact bytes:
 
 ```sh
+# YAML inputs live under CONFIG_ROOT (defaults to the repository). New JSON outputs may also use the temporary directory.
 npm --prefix cdk run config:emit -- ../testdata/config/asg-only-external.yaml /tmp/runner-runtime.json
 ```
 
@@ -379,7 +380,7 @@ Provide three inputs with a shared report format.
 
 The SDK exposes optional statistics on some response types, but the documented demand path is the message session. The production dry-run workflow does not depend on the availability, semantics or freshness of a passive statistics endpoint. Reports include environment, profile, mode, input age/source, current observations, target if known, proposed changes and reasons, deficits, uncertainty, blockers and unresolved orphans. The same planner calculates proposals in both modes.
 
-The offline CLI emits a single advisory JSON report with `go run . reconcile --config runtime.json --dry-run --once`. It uses a local `spec.dryRun.demand.path` for snapshot or replay data. Both inputs use `apiVersion: runners.example/v1alpha1`, an environment name, and records bound to a configured profile and its GitHub scope, group and scale set. `RunnerDemandSnapshot` uses the current clock and accepts one record per profile. `RunnerDemandReplay` sorts records by observation time and advances an isolated clock. The replay fixture is `testdata/dryrun/replay.json`. Demand or inventory older than ten minutes is stale, and incomplete inventory or unmapped running jobs blocks proposed launches. S3 delivery and authorised live AWS inventory use separate read-only paths in later tasks. The offline CLI reports when `inspectAws` was requested and no live AWS inventory was read.
+The offline CLI emits a single advisory JSON report with `go run . reconcile --config runtime.json --dry-run --once`. The absolute `spec.dryRun.demand.path` must stay inside the working directory or an explicit `--demand-dir` chosen by the operator. Symlinks cannot escape that directory. Both inputs use `apiVersion: runners.example/v1alpha1`, an environment name, and records bound to a configured profile and its GitHub scope, group and scale set. `RunnerDemandSnapshot` uses the current clock and accepts one record per profile. `RunnerDemandReplay` sorts records by observation time and advances an isolated clock. The replay fixture is `testdata/dryrun/replay.json`. Demand or inventory older than ten minutes is stale, and incomplete inventory or unmapped running jobs blocks proposed launches. S3 delivery and authorised live AWS inventory use separate read-only paths in later tasks. The offline CLI reports when `inspectAws` was requested and no live AWS inventory was read.
 
 ## 10. Test matrix and acceptance
 

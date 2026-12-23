@@ -55,16 +55,25 @@ const rejections: {
 
 for (const rejection of rejections) {
   test(`shared rejection: ${rejection.name}`, () => {
-    const { runtime } = loadEnvironmentConfig(
-      join(fixtures, `${rejection.fixture}.yaml`),
-    );
+    const sources = new Map([
+      ["asg-only-external", asg],
+      ["fargate-only-import", fargate],
+      ["mixed-ecs-host", mixed],
+    ]);
+    const source = sources.get(rejection.fixture);
+    assert.ok(source);
+    const { runtime } = loadEnvironmentConfig(source);
     const path = rejection.path.split(".");
     const key = path.pop();
     assert.ok(key);
     const configuration: Record<string, unknown> = { ...runtime.config };
     let object = configuration;
-    for (const item of path) object = object[item] as Record<string, unknown>;
-    object[key] = rejection.value;
+    for (const item of path) {
+      assert.ok(Object.hasOwn(object, item));
+      object = object[item] as Record<string, unknown>;
+    }
+    assert.ok(Object.hasOwn(object, key));
+    Object.defineProperty(object, key, { value: rejection.value });
     assert.throws(
       () => compileEnvironmentConfig(stringify(configuration)),
       (error: Error) => {
@@ -374,6 +383,14 @@ test("CLI emits the validated JSON and prints its digest", (t) => {
   const { json, sha256 } = loadEnvironmentConfig(asg);
   assert.equal(readFileSync(artifact, "utf8"), json);
   assert.equal(output.trim(), sha256);
+  const invalid = join(directory, "runtime.txt");
+  assert.equal(spawnSync(process.execPath, [cli, asg, invalid]).status, 1);
+  assert.equal(
+    spawnSync(process.execPath, [cli, asg, join(directory, "new.json")], {
+      env: { ...process.env, CONFIG_ROOT: directory },
+    }).status,
+    1,
+  );
   const existing = spawnSync(process.execPath, args);
   assert.equal(existing.status, 1);
   assert.equal(readFileSync(artifact, "utf8"), json);
