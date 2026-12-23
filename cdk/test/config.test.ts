@@ -63,7 +63,15 @@ for (const rejection of rejections) {
     const source = sources.get(rejection.fixture);
     assert.ok(source);
     const { runtime } = loadEnvironmentConfig(source);
-    const path = rejection.path.split(".");
+    const field = [
+      "apiVersion",
+      "spec.github.corporate.scopeURL",
+      "spec.github.engineering.scopeURL",
+      "spec.controller.hosting.memoryMiB",
+      "spec.controller.hosting.cluster",
+    ].find((candidate) => candidate === rejection.path);
+    assert.ok(field);
+    const path = field.split(".");
     const key = path.pop();
     assert.ok(key);
     const configuration: Record<string, unknown> = { ...runtime.config };
@@ -73,7 +81,7 @@ for (const rejection of rejections) {
       object = object[item] as Record<string, unknown>;
     }
     assert.ok(Object.hasOwn(object, key));
-    Object.defineProperty(object, key, { value: rejection.value });
+    object[key] = rejection.value;
     assert.throws(
       () => compileEnvironmentConfig(stringify(configuration)),
       (error: Error) => {

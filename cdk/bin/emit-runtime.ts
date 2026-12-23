@@ -22,11 +22,9 @@ if (!source || !output || extra.length > 0) {
       throw new Error("Expected a YAML file inside CONFIG_ROOT");
     }
     const target = join(realpathSync(dirname(output)), basename(output));
-    if (
-      (!target.startsWith(root + sep) &&
-        !target.startsWith(realpathSync(tmpdir()) + sep)) ||
-      !target.endsWith(".json")
-    ) {
+    const temporary = realpathSync(tmpdir());
+    const destination = target.startsWith(temporary + sep) ? temporary : root;
+    if (!target.startsWith(destination + sep) || !target.endsWith(".json")) {
       throw new Error(
         "Expected a new JSON file inside CONFIG_ROOT or the temporary directory",
       );
